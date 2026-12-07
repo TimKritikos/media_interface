@@ -46,6 +46,10 @@ enum GoogleType{
                 // someone else hold the camera and you join the group, it takes another photo and
                 // the software will stitch the two together but from the nameing i'm afraid it's
                 // used elsewhere
+    Pending, // I'm unsure how to handle this files. I don't want to present them as a photo or
+             // video file because alot of the time they are empty and could i guess be corrupt but
+             // some do have potentially unique data which i don't want to ignore. TODO: at the
+             // moment they are gracefully ignored
 }
 
 const FILENAME_PREFIX: &str = "PXL_";
@@ -55,6 +59,9 @@ const TIMESTAMP_LEN: usize = DATE_LEN + 1 + TIME_LEN; // + 1 for the '_' separat
 const FULL_PREFIX_LEN: usize = FILENAME_PREFIX.len() + TIMESTAMP_LEN;
 
 fn file_to_google_type(filename:&str) -> Result<GoogleType> {
+    if filename.starts_with(".pending") {
+         return Ok(GoogleType::Pending)
+    }
     let rest = filename
         .strip_prefix(FILENAME_PREFIX)
         .ok_or_else(|| anyhow!("Filename {} doesn't start with {:?}", filename, FILENAME_PREFIX))?;
@@ -115,7 +122,7 @@ fn get_all_google_types( google_type: &GoogleType ) -> Vec<String> {
         GoogleType::NightSightVideo => [ ".NS-01.COVER.mp4".to_string() , ".NS-02.MAIN.mp4".to_string()].to_vec(),
         GoogleType::ActionPanPhoto  => [ ".ACTION_PAN-01.COVER.jpg".to_string() , ".ACTION_PAN-02.ORIGINAL.jpg".to_string()].to_vec(),
         GoogleType::BurstPhoto      => [ ".BURST-01.COVER.jpg".to_string() , ".BURST-02.jpg".to_string()].to_vec(),
-
+        GoogleType::Pending =>         [ ].to_vec(),
     }
 }
 
@@ -160,6 +167,7 @@ impl SourceMediaInterface for ComGoogleAndroidGoogleCameraInterface {
                 GoogleType::NightSightVideo => filename.ends_with(".NS-01.COVER.mp4"),
                 GoogleType::ActionPanPhoto => filename.ends_with(".ACTION_PAN-01.COVER.jpg"),
                 GoogleType::BurstPhoto =>  filename.ends_with(".BURST-01.COVER.jpg"),
+                GoogleType::Pending => false,
             } {
                 match ext {
                     "mp4" => Ok(Some(create_part_file(path_str.to_string(), filetype(ext, &google_type)?, 1, 1, None))),
@@ -190,6 +198,7 @@ impl SourceMediaInterface for ComGoogleAndroidGoogleCameraInterface {
                 GoogleType::NightSightVideo => filename.ends_with(".NS-02.MAIN.mp4"),
                 GoogleType::ActionPanPhoto => filename.ends_with(".ACTION_PAN-02.ORIGINAL.jpg"),
                 GoogleType::BurstPhoto =>  filename.ends_with(".BURST-02.jpg"),
+                GoogleType::Pending => false,
             } {
                 match ext {
                     "mp4" => Ok(Some(create_part_file(path_str.to_string(), filetype(ext, &google_type)?, 1, 1, None))),
@@ -202,12 +211,15 @@ impl SourceMediaInterface for ComGoogleAndroidGoogleCameraInterface {
         })
     }
     fn get_related(&self, _source_media_location: &Path, source_media_file: &Path, _known_missing_files: Vec<PathBuf>) -> Result<Vec<FileItem>>{
-
         let filename = source_media_file
             .file_name()
             .ok_or_else(|| anyhow!("path has no filename"))?
             .to_str()
             .ok_or_else(|| anyhow!("filename is not valid UTF-8"))?;
+
+        if filename.starts_with(".pending") {
+             return  Err(anyhow!("Pending files are not supported"));
+        }
 
         let prefix = filename
             .get(..FULL_PREFIX_LEN)
