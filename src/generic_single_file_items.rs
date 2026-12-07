@@ -32,6 +32,8 @@ fn filetype(ext: &str) -> Result<JsonFileInfoTypes> {
         "jpg"  => Ok(JsonFileInfoTypes{ file_type:FileImage, item_type:ItemImage }),
         "png"  => Ok(JsonFileInfoTypes{ file_type:FileImage, item_type:ItemImage }),
         "mp4"  => Ok(JsonFileInfoTypes{ file_type:FileVideo, item_type:ItemVideo }),
+        "mkv"  => Ok(JsonFileInfoTypes{ file_type:FileVideo, item_type:ItemVideo }),
+        "mka"  => Ok(JsonFileInfoTypes{ file_type:FileAudio, item_type:ItemAudio }),
         "wav"  => Ok(JsonFileInfoTypes{ file_type:FileAudio, item_type:ItemAudio }),
         "3gpp" => Ok(JsonFileInfoTypes{ file_type:FileAudio, item_type:ItemAudio }),
         _ => Err(anyhow!("unknown file extension {:?} trying to determain file type", ext)),
